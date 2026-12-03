@@ -1,0 +1,611 @@
+---
+date: "`r Sys.Date()`"
+author: "さかい"
+title: "rstatixとggpubr(＋α)でかんたん解析"
+subtitle: "t検定を例に"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+# ライブラリ読み込み
+library("rstatix")
+library("ggpubr")
+library("datarium")
+library("tidyverse")
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+------------------------------------------------------------------------
+
+# rstatixとggpubr(＋α)で かんたん解析 ー t検定を例に ー
+
+## 説明する人：さかい
+
+- 企業で研究開発に関わっている人です。
+
+- DX推進という謎の多い任務を背負っています。
+
+- 職場には数学や統計に苦手意識のある人が多いので統計の勉強会などを開いていますが、自分も苦手組です。
+
+## 今回扱うパッケージ
+
+今回扱うパッケージは以下になります。
+
+- [**rstatix** : 基本的な統計検定の機能をパイプ演算と連携しやすく綺麗な表の形で提供](https://cran.r-project.org/web/packages/rstatix/index.html)
+
+- [**ggpubr** : ggplot2特有のわかりにくさを解消してグラフを作成しやすく](https://cran.r-project.org/web/packages/ggpubr/index.html)
+
+- [**datarium** : 基本的な統計検定に使えそうなサンプルデータをいろいろ収納](https://cran.r-project.org/web/packages/datarium/index.html)
+
+いずれもAlboukadel Kassambaraさんが開発しているパッケージです。Kassambaraさんは他にも多変量解析や生存時間解析のための便利なパッケージを開発していて、一部の人にとってはHadley Wickhamさんと並ぶ人かもしれません。
+
+また、tidyverseパッケージも頻用するので呼び出しておきます。
+
+------------------------------------------------------------------------
+
+## 独立した2群の比較
+
+まずはdatariumパッケージに含まれる`genderweight`というデータを呼び出してみます。
+
+```{r}
+data("genderweight") 
+genderweight |> head()
+```
+
+### 要約統計量を表示：rstatix::get_summary_stats()
+
+```{r}
+genderweight |> 
+  rstatix::get_summary_stats()
+```
+
+性別(`group`)で要約統計量を分けて表示
+
+```{r}
+genderweight |> 
+  dplyr::group_by(group) |>
+  rstatix::get_summary_stats()
+```
+
+そして表示する項目を絞り込むこともできます。
+
+例として平均値と標準偏差を表示させてみます。
+
+```{r}
+genderweight |> 
+  dplyr::group_by(group) |>
+  rstatix::get_summary_stats(type="mean_sd")
+```
+
+------------------------------------------------------------------------
+
+## 箱ひげ図で図示：ggpubr::ggboxplot()
+
+箱ひげ図でデータを図示する際は`ggpubr::ggboxplot()`を使います。
+
+ggplot2系の命令に比べて直観的です。
+
+```{r}
+genderweight |> 
+  ggpubr::ggboxplot(x = "group",
+                    y = "weight"
+                    )
+```
+
+これだと地味なので性別で塗り分けてみます。
+
+- `fill="塗分けに使う変数名"`
+
+- `palette=色を指定する文字列ベクトルやggplot2のパレット名`
+
+という2つのオプションを追加します。
+
+色の指定は16進数表示でも色の名前でもOKです。
+
+```{r}
+genderweight |> 
+  ggpubr::ggboxplot(x = "group",
+                    y = "weight",
+                    fill = "group",
+                    palette = c("khaki", "cyan")
+                    )
+```
+
+次はy軸の表示範囲を指定してみましょう。
+
+- `ylim=c(y軸の下限, y軸の上限)`
+
+というオプションを追加します。
+
+```{r}
+genderweight |> 
+  ggpubr::ggboxplot(x = "group",
+                    y = "weight",
+                    fill = "group",
+                    palette = c("khaki", "cyan"),
+                    ylim = c(0, 100)
+                    )
+```
+
+よく見るとy軸の原点がx軸の原点から浮いています。これは`ggboxplot()`の後ろに`+`で以下のおまじない（細かく説明すると大変なのでおまじないということにしてください）を追加すると解決することができます。
+
+- `scale_y_continuous(expand = expansion(mult = c(0, .1)))`
+
+```{r}
+genderweight |> 
+  ggpubr::ggboxplot(x = "group",
+                    y = "weight",
+                    fill = "group",
+                    palette = c("khaki", "cyan"),
+                    ylim = c(0, 100)
+                    ) +
+  scale_y_continuous(expand = expansion(mult = c(0, .1)))
+```
+
+これで原点がきちんとしました。
+
+------------------------------------------------------------------------
+
+## ドットプロットを表示：ggpubr::ggdotplot()
+
+近年ではデータポイントの数が少ない場合はデータをそのままプロットすることが求められます。
+
+このような場合に`ggpubr::ggdotplot()`を使うことができます。
+
+変数の指定の方法は`ggboxplot()`と同じです。
+
+```{r}
+genderweight |> 
+  ggpubr::ggdotplot(x = "group",
+                    y = "weight"
+                    )
+```
+
+色の塗分けなども`ggboxplot()`と同じようにできます。
+
+```{r}
+genderweight |> 
+  ggpubr::ggdotplot(x = "group",
+                    y = "weight",
+                    fill = "group",
+                    palette = c("khaki", "cyan")
+                    )
+```
+
+もちろん`ylim=c()`のようなオプションや`scale_y_continuous()`のような追加の指示も使うことができます。
+
+------------------------------------------------------------------------
+
+## 棒グラフを表示：ggpubr::ggbarplot()
+
+マーケティング用途などではやはり棒グラフが求められる場面も多くなります。本来はカウントした数や金額を表すためのグラフであって、平均値や中央値、データの分布などを表現する目的には適していないのですが、見慣れている人が多いので現在も多用されています。
+
+棒グラフは`ggpubr::ggbarplot()`で表示することができます。
+
+他のグラフと違うのは`add = "mean"`というオプションを追加しないと大惨事になる点です。
+
+```{r}
+genderweight |> 
+  ggpubr::ggbarplot(x = "group",
+                    y = "weight",
+                    add = "mean"
+                    )
+```
+
+`add = "mean"`を削除してみましょう。
+
+```{r}
+genderweight |> 
+  ggpubr::ggbarplot(x = "group",
+                    y = "weight"
+                    )
+```
+
+一つ一つのデータを積み上げた棒グラフが表示されます。
+
+ところで棒グラフと言えば標準偏差や標準誤差のバーですね。そのおかげで**ダイナマイトプロットという別名**もあります。
+
+標準偏差を表示させたい場合は`add = "mean"`を`add = "mean_sd"`に変更します。
+
+```{r}
+genderweight |> 
+  ggpubr::ggbarplot(x = "group",
+                    y = "weight",
+                    add = "mean_sd"
+  )
+```
+
+標準誤差を表示させたい場合は`add = "mean"`を`add = "mean_se"`に変更します。
+
+```{r}
+genderweight |> 
+  ggpubr::ggbarplot(x = "group",
+                    y = "weight",
+                    add = "mean_se"
+  )
+```
+
+そして色を塗分けたり原点を着地させたりする方法は他のグラフと同じです。
+
+```{r}
+genderweight |> 
+  ggpubr::ggbarplot(x = "group",
+                    y = "weight",
+                    add = "mean_sd",
+                    fill = "group",
+                    palette = c("khaki", "cyan"),
+                    ylim = c(0, 100)
+                    ) +
+  scale_y_continuous(expand = expansion(mult = c(0, .1)))
+```
+
+------------------------------------------------------------------------
+
+## グラフの書き出し：ggpubr::ggexport()
+
+グラフを描画する一連のコマンドを何らかの変数に代入してから`ggpubr::ggexport()`を使うとグラフを画像ファイルとして書き出すことができます。
+
+`ggplot2::ggsave()`に比べて何がいいかというと、各種ggpubrのコマンドにきちんと対応していることと、細かなフォントの指定がきちんと再現されることです。フォント周りについてはまたいつか。
+
+```{r}
+# グラフを描画するコマンドをplotdataという変数に代入
+plotdata <- genderweight |> 
+  ggpubr::ggbarplot(x = "group",
+                    y = "weight",
+                    add = "mean_sd",
+                    fill = "group",
+                    palette = c("khaki", "cyan"),
+                    ylim = c(0, 100)
+                    ) +
+  scale_y_continuous(expand = expansion(mult = c(0, .1)))
+
+# グラフを描画
+plotdata
+
+# 画像ファイルとして保存
+ggpubr::ggexport(plotdata,
+                 filename = "plot.png",
+                 width = 1200,
+                 height = 1000,
+                 res = 200
+                 )
+```
+
+------------------------------------------------------------------------
+
+## t検定を行う：rstatix::t_test()
+
+2つのグループの平均値を比較する際にはよく**t検定**が使われます。
+
+t検定には比較するグループが独立していること、正規分布していること、分散が等いこと、そもそも量的変数であることといった条件があります。
+
+量的変数であることと独立していることは満たしているとして、正規分布しているかどうかと分散が等しいかどうかを調べてみましょう。
+
+### 正規分布の確認：rstatix::shapiro_test()
+
+データが正規分布しているのかどうかは視覚的にはヒストグラムで大まかに把握することができますが、Shapiro-Wilk検定（シャピロ・ウィルク検定）という方法で調べることができます。
+
+Shapiro-Wilk検定の帰無仮説は「**そのデータが正規分布に従っていること」**なので、例えば `p < 0.05`で有意となったときはその帰無仮説が棄却されて「正規分布していない」と判断し、`p ≧ 0.05`となったときは帰無仮説が採用され、「正規分布していないとはいえない」とみなします。
+
+ここでは`rstatix::shapiro_test()`という関数を使います。
+
+男女一緒に分布を調べるのはおかしいので、`dplyr::group_by(group)`を挟んで男女別に分布を調べてみます。
+
+```{r}
+genderweight |> 
+  dplyr::group_by(group) |>
+  rstatix::shapiro_test(weight)
+```
+
+この結果であれば「正規分布していないとはいえない」と考えることができます。
+
+### 等分散性の確認：rstatix::levene_test()
+
+比較したいグループ同士で分散が等しいのかどうかを調べるためにLevene(ルビーン)検定を使うことができます。
+
+Levene検定の帰無仮説は「各グループの偏差の絶対値の平均は互いに等しい」というものです。
+
+使い方は`levene_test(調べたい数値変数 ~ グループ分けの変数, data = データ名)`
+
+あるいは`データ名 |> levene_test(調べたい数値変数 ~ グループ分けの変数)`
+
+のどちらでも大丈夫です。
+
+```{r}
+genderweight |> 
+  rstatix::levene_test(weight ~ group)
+```
+
+この場合帰無仮説が棄却されてしまうのですが、次に行うt検定が実際には比較するグループの分散が等しいことを前提にしないWelchのt検定という手法なので心配はいりません。いちおうこういう手法がありますという紹介でした。
+
+### Welchのt検定の実行：rstatix::t_test()
+
+上で説明したように、R本体やrstatixのt検定は**Welchのt検定**と呼ばれる手法なので分散が等しいことは前提として必要としていません。
+
+rstatixでt検定を行うには、以下のようにします。
+
+```{r}
+genderweight |> 
+  rstatix::t_test(weight ~ group)
+```
+
+この結果ですと男女の体重の平均値には有意な差があると見ることができそうです。
+
+------------------------------------------------------------------------
+
+## グラフにt検定の結果を追加：ggpubr::geom_pwc()
+
+ggpubr::geom_pwc()を使うとグラフに検定結果のp値などの情報を付与することができます。
+
+ggpubrには他にもp値や有意差の情報をグラフに付与するコマンドが用意されていて至れり尽くせりの状態です。
+
+Kassambaraさんが運営する[Datanovia](https://www.datanovia.com/learn/data-visualization/ggpubr/add-p-values)というウェブサイトで詳しく解説されています。
+
+```{r}
+genderweight |> 
+  ggpubr::ggdotplot(x = "group",
+                    y = "weight",
+                    fill = "group",
+                    palette = c("khaki", "cyan")
+                    ) +
+  ggpubr::geom_pwc(aes(group=group), 
+           method="t_test", 
+           label="p={p.adj.format} {p.adj.signif}"
+           )
+```
+
+------------------------------------------------------------------------
+
+# 2つのグループに対応がある場合
+
+2つのグループの間の違いを見たいといっても、同じ人たちが従来のランニングシューズを履いて走ったときと新開発のシューズを履いて走ったときのタイムの違いや、ある薬剤を服用する前と服用した後の違い、2種類のチョコレートの評価を同じ人たちに行ってもらったときの比較といった場合があります。
+
+このような場合に2つのグループの平均値を比較するには**対応のあるt検定**を行います。
+
+先ほどの`datarium`パッケージの中にある`mice2`というサンプルデータで対応のあるt検定を試してみましょう。
+
+`mice2`は10匹のマウスの処置前と処置後の体重が入ったデータです。数字を見るとずいぶん体重が増えているので、何かの餌で一定期間飼育した前後のデータのように思われます。
+
+まずは`mice2`を呼び出してデータの様子を見てみましょう。
+
+```{r}
+data(mice2)
+head(mice2)
+```
+
+## 縦持ち（ロング形式）のデータに変換：tidyr::pivot_longer()
+
+この`mice2`のような形のデータは横持ちデータとかワイド形式などと呼ばれます。
+
+この後の処理には都合が悪いので、縦持ち、あるいはロング形式と呼ばれる形式に変換します。
+
+このためにtidyrパッケージ（tidyverseに含まれます）の`pivot_longer()`というコマンドを利用します。
+
+縦持ちにするときに1つにまとめたいのは`before`と`after`の列です。この場合`cols = c(before, after)`と記述します。
+
+`before`なのか`after`なのかを示す情報の列名を`names_to="period"`というふうに指定して、対応する数値を`values_to="weight"`というふうに指定します。
+
+以下でその変換を行って先頭の6行を表示させています。
+
+```{r}
+mice2long <- mice2 |> 
+  tidyr::pivot_longer(cols = c(before, after), 
+                               names_to="period", 
+                               values_to="weight"
+                               )
+head(mice2long)
+```
+
+縦持ちのデータに変換されました。
+
+## IDを示す列をファクターに変換：as.factor()
+
+ところで`id`の列が`<int>`（整数）と表示されていて、`period`の列は`<chr>`（文字列）と表示されています。
+
+この後の処理を行う時、これらの列は**ファクター（factor、因子）**と呼ばれる形式に変更しないとうまく処理できないことがあります。
+
+この場合は`as.factor()`という関数を使うことでファクターに変更することができます。
+
+`mice2long$id`と`mice2long$period`を変更することになるので以下のように処理します。
+
+```{r}
+mice2long$id <- as.factor(mice2long$id)
+mice2long$period <- as.factor(mice2long$period)
+head(mice2long)
+```
+
+`id`と`period`の下に小さく`fctr`と表示されるようになりました。これでファクターになっています。
+
+## ファクターの優先順位を変更：forcats::fct_relevel()
+
+それからもう一つやることがあります。
+
+処置前と処置後を示す`before`と`after`ですが、アルファベット順では`after`が先に来るのでそのままグラフを描いたりすると`after`が左側、`before`が右側になる奇妙なグラフになってしまいます。
+
+このようなときですが、Fファクター形式の項目の優先順位を指定し直せば大丈夫です。
+
+tidyverseに含まれるforcatsパッケージに含まれる`fct_relevel()`というコマンドを使います。
+
+`fct_relevel(変数名, "最優先にする項目名","次に優先する項目名",...)`
+
+というふうにすることで優先順位を好きに指定することができます。
+
+今回は`before`と`after`の2項目しかないので`fct_relevel(mice2$period, "before")`と最優先にする項目だけを指定すれば大丈夫です。
+
+以下を実行してから先頭6行を確認してみましょう。
+
+```{r}
+mice2long$period <- forcats::fct_relevel(mice2long$period,
+                                         "before")
+head(mice2long)
+```
+
+------------------------------------------------------------------------
+
+## 対応のあるデータの可視化：ggpubr::ggpaired()
+
+`mice2`のデータは同じマウスについて処置前後の体重の比較を行っています。
+
+このようなデータのグラフを描くときは単に点でプロットして前後を線で結ぶ方法と、箱ひげ図にデータの対応がわかるような点と線を重ねて図示する方法があります。
+
+後者の方法をペアプロットといい、`ggpaired()`という関数を使って表示させます。使い方は箱ひげ図や棒グラフと同じですが、少し違う点もあります。
+
+まず簡単な例を見てみましょう。
+
+```{r}
+mice2long |> 
+  ggpubr::ggpaired(x = "period", 
+                   y = "weight", 
+                   id="id"
+                  )
+```
+
+それぞれのデータの対応の様子がわかりますね。ポイントは`id="id"`という項目があることで、データの対応を示す変数を指定しています。
+
+ただ点と点を結ぶ線が太いので見づらくなっています。
+
+`line.color = "gray"`というオプションで線の色を灰色にして、
+
+さらに`line.size = 0.5`というオプションで線を補足してみます。
+
+```{r}
+mice2long |> 
+  ggpubr::ggpaired(x = "period", 
+                   y = "weight", 
+                   id = "id",
+                   line.color = "gray", 
+                   line.size = 0.5
+                   )
+```
+
+これで見やすくなりました。
+
+もちろん箱のほうを好きな色で塗り分けることができます。
+
+```{r}
+mice2long |> 
+  ggpubr::ggpaired(x = "period", 
+                   y = "weight", 
+                   id="id",
+                   line.color = "gray", 
+                   line.size = 0.5,
+                   fill="period", 
+                   palette=c("gold", "cyan")
+                   )
+```
+
+## ggpaired()から箱ひげ図を削除する
+
+また、以下のようにすると箱ひげ図だけを消すことができます。
+
+1.  ペアプロットを描画する命令を何かの変数に代入（今回は`micegraph`）
+
+2.  `micegraph$layers <- micegraph$layers[-1]`という命令を実行
+
+3.  `micegraph`を呼び出す
+
+以下のコードチャンクで実際にやってみましょう。
+
+```{r}
+# ペアプロットのグラフ
+micegraph <- mice2long |> 
+  ggpubr::ggpaired(x = "period", 
+                   y = "weight", 
+                   id="id",
+                   line.color = "gray", 
+                   line.size = 0.5
+                   )
+
+# 箱ひげ図の部分を除去
+micegraph$layers <- micegraph$layers[-1]
+
+# 除去した結果を表示
+micegraph
+```
+
+すっきりして見やすくなったと思います。
+
+`ggpaired()`については以下のウェブサイトに解説があります。
+
+[Plot Paired Data](https://rpkgs.datanovia.com/ggpubr/reference/ggpaired.html)
+
+`ggpaired()`のグラフから箱ひげ図を削除する方法については週末戦隊イン・ケインさんがnoteで解説してくださっています。どうも有難うございます。
+
+[ggplot(ggpaired)にはレイヤーが存在する～](https://note.com/weekend_warrior/n/n0e69157b59be)
+
+------------------------------------------------------------------------
+
+# rstatix::t_test()で対応のあるデータのt検定を行う
+
+同じ人たちや同じものに対して「使用前と使用後」「処理前 と処理後」といった比較をする場合、**対応のあるt検定**という方法で違いを調べる必要があります。対応のあるt検定には以下のような前提条件があります。
+
+- 目的変数は数値かつ連続している必要があります。
+- 観測値は互いに独立している必要があります。
+- 目的変数はほぼ正規分布する必要があります。
+- 目的変数には外れ値が含まれていてはいけません。
+
+なお、対応のあるt検定は1つのグループの変化を調べていることになるので、等分散かどうかという問題は気にしなくても大丈夫です。
+
+外れ値に関しては先ほど箱ひげ図を見た時に目撃してしまったような気がしますが、話の進行上見なかったことにしましょう（←？！）。
+
+weightの値がbeforeとafterでそれぞれ正規分布していそうかどうかはいちおうシャピロ・ウィルク検定でチェックしてみます。
+
+```{r}
+mice2long |> 
+  dplyr::group_by(period) |>
+  rstatix::shapiro_test(weight)
+```
+
+どうやら大丈夫そうです。
+
+それでは対応がある場合のt検定を実行してみましょう。
+
+このときも`rstatix`パッケージの`rstatix::t_test()`関数を使います。
+
+`mice2 |> rstatix::t_test(weight ~ period, paird = TRUE)`
+
+というふうに、普通のt検定の時の使い方に対して`paird = TRUE`を追記するだけで済みます。
+
+```{r}
+mice2long |> 
+  rstatix::t_test(weight ~ period,
+                  paired = TRUE
+                  )
+```
+
+この結果を見ると、処置前後での体重の変化には統計的に有意な差があると言えそうです。
+
+実は**一般化線形混合モデル**などの**線形混合モデル**と呼ばれる手法のほうが対応のあるt検定よりも違いを鋭く検出できる（検出力が高い）ことがわかっていますが、この話の範囲を超えるので省略します。
+
+------------------------------------------------------------------------
+
+## 対応がある場合のグラフにt検定の結果を付与する
+
+`ggpubr::ggpaired()`のグラフに対しても`ggpubr::geom_pwc()`で検定結果を付与することができます。
+
+普通のt検定の場合と違うのは
+
+`method.args = list(paired = TRUE)`
+
+というオプションを追加することで、これによって対応がある場合のt検定の結果を追加することができます。
+
+```{r}
+mice2long |> 
+  ggpubr::ggpaired(x = "period", 
+                   y = "weight", 
+                   id = "id",
+                   line.color = "gray", 
+                   line.size = 0.5
+                   ) +
+ggpubr::geom_pwc(aes(group=period), 
+                 method="t_test",
+                 method.args = list(paired = TRUE),
+                 label="p={p.adj.format} {p.adj.signif}"
+                 )
+```
+
+多重比較では`ggpubr::geom_pwc()`などのコマンドが持つバーとp値の自動付与機能が大活躍します。
+
+今回は2つのグループをt検定で比較する場合でしたが、rstatixとggpubrの便利さが少しでも伝わればと思います。
+
+ご静聴ありがとうございました。
